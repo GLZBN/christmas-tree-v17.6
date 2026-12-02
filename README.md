@@ -19,6 +19,7 @@
 ```
 index.html                  # 完整应用（单文件，含全部 CSS/JS）
 assets/hand_landmarker.task # MediaPipe 手势模型（7.46MB，本地加载）
+assets/mediapipe/wasm/      # MediaPipe WASM 运行时（本地同源，约 17MB）
 preview.png                 # 预览截图
 .nojekyll                   # 让 GitHub Pages 跳过 Jekyll 处理
 部署说明.md                  # GitHub Pages 部署步骤
@@ -41,10 +42,11 @@ start http://127.0.0.1:8321/index.html
 | 项 | 上游 | 本仓库 |
 | --- | --- | --- |
 | three.js / addons | `cdn.jsdelivr.net` | `registry.npmmirror.com`（国内可达） |
-| MediaPipe 运行时 | `cdn.jsdelivr.net` | `registry.npmmirror.com` |
+| MediaPipe 运行时 | `cdn.jsdelivr.net` | 本地 `./assets/mediapipe/wasm/`（同源） |
 | 手势模型 | `storage.googleapis.com` | 本地 `./assets/hand_landmarker.task` |
 | 字体 | `fonts.googleapis.com` | `fonts.googleapis.cn` |
 | 手势初始化 | 首屏立即加载 7.6MB 模型 | 首屏渲染后、首次交互或 3 秒后加载 |
+| 状态提示 | 加载失败只打 console | 页面底部状态栏直接显示失败原因，可用 `__mpDebug()` 查看 |
 
 依赖版本保持 three@0.160.0、@mediapipe/tasks-vision@0.10.3 不变。
 

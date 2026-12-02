@@ -458,18 +458,14 @@ window.addEventListener('keydown', (e) => {
         // ---------- 摄像头 / 手势：带可见状态与重试 ----------
         let CAM_STATE = 'idle', camStream = null, camStarting = false, camHiddenBefore = null;
         let MP_STATE = 'idle', MP_ERROR = '', lastFrameAt = 0, FRAME_STALL = false;
-        window.__mpDebug = () => ({ MP_STATE, MP_ERROR, CAM_STATE, FRAME_STALL, hasLandmarker: !!handLandmarker, mode: STATE.mode, gesture: window.__gesture || null, cameraVisible: STATE.cameraVisible, ua: navigator.userAgent });
+        window.__mpDebug = () => ({ MP_STATE, MP_ERROR, CAM_STATE, FRAME_STALL, hasLandmarker: !!handLandmarker, ua: navigator.userAgent });
 
         function camHint() {
             const mpText = MP_STATE === 'failed'
                 ? (' · 手势模型加载失败' + (MP_ERROR ? '（' + MP_ERROR + '）' : '') + '：点『重试』或换浏览器')
                 : (MP_STATE === 'loading' ? ' · 手势模型加载中…' : '');
             switch (CAM_STATE) {
-                case 'live': {
-                    const g = window.__gesture;
-                    const dbg = (/[?&]debug=1/.test(location.search) && g) ? (g.detected ? (' · 手指' + g.ext + '/4 捏合' + g.pinch) : ' · 未识别到手') : '';
-                    return mpText + (FRAME_STALL ? ' · 摄像头画面未刷新：换 Safari/Chrome 打开' : (MP_STATE === 'ready' ? (STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）') : '')) + dbg;
-                }
+                case 'live': return mpText + (MP_STATE === 'idle' ? '' : '') + (FRAME_STALL ? ' · 摄像头画面未刷新：换 Safari/Chrome 打开' : (MP_STATE === 'ready' ? (STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）') : ''));
                 case 'requesting': return ' · 摄像头连接中…';
                 case 'denied': return ' · 摄像头权限被拒：点『重试』';
                 case 'busy': return ' · 摄像头被其他页面占用：关掉后用『重试』';
@@ -574,7 +570,7 @@ window.addEventListener('keydown', (e) => {
                 const now=performance.now();
                 lastFrameAt=now;
                 if(FRAME_STALL){ FRAME_STALL=false; refreshHint(); }
-                if(now-lastDetect>=(IS_MOBILE?40:33)){
+                if(now-lastDetect>=(IS_MOBILE?70:33)){
                     lastDetect=now;lvt=videoElement.currentTime;
                     try{const r=handLandmarker.detectForVideo(videoElement,now);processGestures(r);refreshHint();document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}
                     catch(e){console.warn(e);}
@@ -584,36 +580,7 @@ window.addEventListener('keydown', (e) => {
             }
             requestAnimationFrame(predictWebcam);
         }
-        let PINCH_LATCH = false;
-        function fdist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-        function applyGesture(ext, pinchD) {
-            // 3 指以上伸直 = 张开手 → 散开；1 指以内 = 握拳 → 聚合；捏合只在合上瞬间触发一次，无时间冷却
-            if (ext >= 3) { PINCH_LATCH = false; if (STATE.mode !== 'SCATTER') setMode('SCATTER'); return; }
-            if (ext <= 1) {
-                if (pinchD < 0.22) { if (!PINCH_LATCH) { PINCH_LATCH = true; triggerPhotoGrab(); } return; }
-                PINCH_LATCH = false;
-                if (STATE.mode !== 'TREE') setMode('TREE');
-                return;
-            }
-            // 2 指属于临界态：保持当前形态，避免来回抖动
-        }
-        window.__applyGesture = applyGesture;
-        function processGestures(r) {
-            if (!(r.landmarks && r.landmarks.length > 0)) { STATE.hand.detected = false; PINCH_LATCH = false; window.__gesture = { detected: false }; return; }
-            STATE.hand.detected = true;
-            const lm = r.landmarks[0];
-            STATE.hand.x = (lm[9].x - 0.5) * 2;
-            STATE.hand.y = (lm[9].y - 0.5) * 2;
-            const wrist = lm[0];
-            // 每根手指：指尖离腕 > 第二指节离腕 × 1.12 即算伸直（纯 2D，抗远近）
-            const FINGERS = [[6, 8], [10, 12], [14, 16], [18, 20]];
-            let ext = 0;
-            for (const f of FINGERS) if (fdist(lm[f[1]], wrist) > fdist(lm[f[0]], wrist) * 1.12) ext++;
-            const palm = Math.max(fdist(lm[0], lm[9]), 1e-3);
-            const pinchD = fdist(lm[4], lm[8]) / palm;
-            window.__gesture = { ext, pinch: +pinchD.toFixed(2), detected: true };
-            applyGesture(ext, pinchD);
-        }
+        function processGestures(r){if(r.landmarks&&r.landmarks.length>0){STATE.hand.detected=true;const lm=r.landmarks[0];STATE.hand.x=(lm[9].x-0.5)*2;STATE.hand.y=(lm[9].y-0.5)*2;const thumb=lm[4],index=lm[8],wrist=lm[0],middle=lm[12];const pd=Math.hypot(thumb.x-index.x,thumb.y-index.y);const od=Math.hypot(middle.x-wrist.x,middle.y-wrist.y);if(STATE.mode==='FOCUS'){if(pd>0.1)setMode('SCATTER');return;}if(pd<0.05&&STATE.mode!=='FOCUS')triggerPhotoGrab();else if(od>0.4)setMode('SCATTER');else if(od<0.2)setMode('TREE');}else STATE.hand.detected=false;}
 
         window.setupEvents=()=>{
             window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);composer.setSize(window.innerWidth,window.innerHeight)});
@@ -679,7 +646,7 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
             setSlider('slider-tree', 700, 1600);
             setSlider('slider-dust', 1000, 2500);
             setSlider('slider-snow-count', 600, 1500);
-            // 隐私默认：手机上不显示摄像头画面，识别仍在后台跑，点底部"摄像头"可临时显示
+            // 隐私默认：手机上不显示摄像头画面，识别照常在后台跑，点底部"摄像头"可临时查看
             STATE.cameraVisible = false;
             window.syncCameraUI();
             const sheet = document.getElementById('left-sidebar');

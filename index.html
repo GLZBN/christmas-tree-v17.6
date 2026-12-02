@@ -461,8 +461,8 @@ window.addEventListener('keydown', (e) => {
         function addPhotoToScene(t,id,imgObj){
             const aspect=imgObj.width/imgObj.height; let w=1.2,h=1.2; if(aspect>1)h=w/aspect; else w=h*aspect;
             const fg=new THREE.BoxGeometry(w+0.2,h+0.2,0.05); const fm=new THREE.MeshStandardMaterial({color:0xbfa06a,metalness:0.35,roughness:0.6,envMapIntensity:0.35,toneMapped:true}); const f=new THREE.Mesh(fg,fm); const pg=new THREE.PlaneGeometry(w,h); const pm=new THREE.MeshBasicMaterial({map:t,toneMapped:false}); pm.color.setRGB(0.85,0.85,0.85); const p=new THREE.Mesh(pg,pm); p.position.z=0.04; const g=new THREE.Group(); g.add(f); g.add(p); const s=0.8; g.scale.set(s,s,s); photoMeshGroup.add(g); const pt=new Particle(g,'PHOTO',false); pt.photoId=id; pt.texture=t; particleSystem.push(pt);
-            // 默认那张照片放大、挂到树前方并始终正对镜头，避免被上千颗粒子埋住看不见
-            if(id===DEFAULT_PHOTO_ID){ const k=(5.8/w)/0.8; pt.baseScale=0.8*k; g.scale.set(pt.baseScale,pt.baseScale,pt.baseScale); pt.posTree.set(0,-3.6,9.6); window.__dpG=g; }
+            // 默认照片按原版逻辑挂在树面上（小尺寸），只有「抓图」把它抓出来时才会变大到镜头前
+            if(id===DEFAULT_PHOTO_ID){ const k=(2.6/w)/0.8; pt.baseScale=0.8*k; g.scale.set(pt.baseScale,pt.baseScale,pt.baseScale); pt.posTree.set(0,-1.0,4.55); }
         }
         window.applyParticleSettings=()=>{const ph=particleSystem.filter(p=>p.type==='PHOTO');const tr=[];mainGroup.children.forEach(c=>{if(c!==photoMeshGroup)tr.push(c)});tr.forEach(c=>mainGroup.remove(c));particleSystem=[...ph];CONFIG.particles.count=parseInt(document.getElementById('slider-tree').value);CONFIG.particles.dustCount=parseInt(document.getElementById('slider-dust').value);createParticles();createDust();createSnow();};
 
@@ -717,7 +717,6 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
             else{if(STATE.mode==='TREE'){STATE.rotation.y+=0.3*dt;STATE.rotation.x+=(0-STATE.rotation.x)*2.0*dt;}else STATE.rotation.y+=0.1*dt;}
             
             mainGroup.rotation.y=STATE.rotation.y;mainGroup.rotation.x=STATE.rotation.x;
-            if(window.__dpG) window.__dpG.rotation.set(-STATE.rotation.x,-STATE.rotation.y,0);
             particleSystem.forEach(p=>p.update(dt,STATE.mode,STATE.focusTarget));
             composer.render();
         }

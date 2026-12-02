@@ -458,12 +458,12 @@ window.addEventListener('keydown', (e) => {
         // ---------- 摄像头 / 手势：带可见状态与重试 ----------
         let CAM_STATE = 'idle', camStream = null, camStarting = false, camHiddenBefore = null;
         let MP_STATE = 'idle', MP_ERROR = '', lastFrameAt = 0, FRAME_STALL = false;
-        window.__mpDebug = () => ({ MP_STATE, MP_ERROR, CAM_STATE, FRAME_STALL, hasLandmarker: !!handLandmarker, ua: navigator.userAgent });
+        window.__mpDebug = () => ({ MP_STATE, MP_PROGRESS, MP_ERROR, CAM_STATE, FRAME_STALL, hasLandmarker: !!handLandmarker, ua: navigator.userAgent });
 
         function camHint() {
             const mpText = MP_STATE === 'failed'
                 ? (' · 手势模型加载失败' + (MP_ERROR ? '（' + MP_ERROR + '）' : '') + '：点『重试』或换浏览器')
-                : (MP_STATE === 'loading' ? ' · 手势模型加载中…' : '');
+                : (MP_STATE === 'loading' ? (' · 手势模型加载中 ' + MP_PROGRESS + '%') : '');
             switch (CAM_STATE) {
                 case 'live': return mpText + (MP_STATE === 'idle' ? '' : '') + (FRAME_STALL ? ' · 摄像头画面未刷新：换 Safari/Chrome 打开' : (MP_STATE === 'ready' ? (STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）') : ''));
                 case 'requesting': return ' · 摄像头连接中…';
@@ -537,12 +537,40 @@ window.addEventListener('keydown', (e) => {
             }
         }
 
+        // ---- 模型加载：WASM 走国内镜像、模型带进度并缓存在 IndexedDB ----
+        const MODEL_URL = "./assets/hand_landmarker.task";
+        const MODEL_CACHE_KEY = "hand_landmarker_v1";
+        let MP_PROGRESS = 0;
+
+        function idbOpenModel() { return new Promise((res, rej) => { const r = indexedDB.open('GrandTreeModelDB', 1); r.onupgradeneeded = () => { try { r.result.createObjectStore('files'); } catch (e) {} }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+        function idbModelGet(k) { return new Promise((res) => { try { idbOpenModel().then(db => { const t = db.transaction('files', 'readonly').objectStore('files').get(k); t.onsuccess = () => res(t.result || null); t.onerror = () => res(null); }).catch(() => res(null)); } catch (e) { res(null); } }); }
+        function idbModelPut(k, v) { return new Promise((res) => { try { idbOpenModel().then(db => { const t = db.transaction('files', 'readwrite').objectStore('files').put(v, k); t.onsuccess = () => res(true); t.onerror = () => res(false); }).catch(() => res(false)); } catch (e) { res(false); } }); }
+
+        async function getModelBuffer() {
+            const cached = await idbModelGet(MODEL_CACHE_KEY);
+            if (cached && cached.byteLength > 1000000) { MP_PROGRESS = 100; return cached; }
+            const resp = await fetch(MODEL_URL, { cache: 'force-cache' });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const total = parseInt(resp.headers.get('content-length') || '0', 10);
+            if (!resp.body || !total) { const b = new Uint8Array(await resp.arrayBuffer()); idbModelPut(MODEL_CACHE_KEY, b); MP_PROGRESS = 100; return b; }
+            const reader = resp.body.getReader(); const chunks = []; let got = 0;
+            for (;;) { const s = await reader.read(); if (s.done) break; chunks.push(s.value); got += s.value.length; MP_PROGRESS = Math.min(99, Math.round(got / total * 100)); refreshHint(); }
+            const out = new Uint8Array(got); let off = 0;
+            for (const c of chunks) { out.set(c, off); off += c.length; }
+            idbModelPut(MODEL_CACHE_KEY, out);
+            MP_PROGRESS = 100;
+            return out;
+        }
+
         async function initMediaPipe() {
-            MP_STATE = 'loading'; MP_ERROR = ''; FRAME_STALL = false; refreshHint();
+            MP_STATE = 'loading'; MP_ERROR = ''; MP_PROGRESS = 0; FRAME_STALL = false; refreshHint();
             await startCamera();
             try {
-                const v = await FilesetResolver.forVisionTasks("./assets/mediapipe/wasm");
-                const opts = (delegate) => ({ baseOptions: { modelAssetPath: "./assets/hand_landmarker.task", delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
+                let v;
+                try { v = await FilesetResolver.forVisionTasks("https://registry.npmmirror.com/@mediapipe/tasks-vision/0.10.3/files/wasm"); }
+                catch (e1) { console.warn('mirror wasm failed, fallback local', e1); v = await FilesetResolver.forVisionTasks("./assets/mediapipe/wasm"); }
+                const buf = await getModelBuffer();
+                const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
                 try { handLandmarker = await HandLandmarker.createFromOptions(v, opts("GPU")); }
                 catch (errGPU) { console.warn('GPU delegate failed, retry CPU', errGPU); handLandmarker = await HandLandmarker.createFromOptions(v, opts("CPU")); }
                 MP_STATE = 'ready';

@@ -103,6 +103,32 @@
         .spinner { width: 50px; height: 50px; border: 1px solid rgba(212, 175, 55, 0.1); border-top: 2px solid #d4af37; border-radius: 50%; animation: spin 1s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         .loader-text { color: #d4af37; font-size: 12px; letter-spacing: 4px; margin-top: 25px; font-family: 'Cinzel', serif; opacity: 0.8; }
+
+        /* ================= 启动加载页（进度条） ================= */
+        #boot { position: fixed; inset: 0; z-index: 200; background: radial-gradient(circle at 50% 42%, #0b0a08 0%, #050505 62%, #000 100%);
+            display: flex; align-items: center; justify-content: center; transition: opacity .7s ease, transform .7s ease; }
+        #boot.hide { opacity: 0; transform: scale(1.04); pointer-events: none; }
+        .boot-inner { display: flex; flex-direction: column; align-items: center; gap: 13px; padding: 0 24px; text-align: center; }
+        .boot-brand { font-family: 'Cinzel', serif; font-size: 11px; letter-spacing: 9px; color: rgba(212,175,55,.5); text-indent: 9px; }
+        .boot-pct { font-family: 'Cinzel', serif; font-size: 38px; line-height: 1; letter-spacing: 1px; color: #f7e6b4;
+            text-shadow: 0 0 22px rgba(232,199,106,.45), 0 0 4px rgba(255,255,255,.35); font-variant-numeric: tabular-nums; }
+        .boot-track { position: relative; width: min(66vw, 300px); height: 3px; border-radius: 99px; overflow: hidden;
+            background: rgba(212,175,55,.16); box-shadow: inset 0 0 6px rgba(0,0,0,.8); }
+        .boot-fill { height: 100%; width: 0%; border-radius: 99px; transition: width .38s cubic-bezier(.4,0,.2,1);
+            background: linear-gradient(90deg, #7d5f18 0%, #d9b459 45%, #ffe9ac 78%, #fff8dd 100%);
+            box-shadow: 0 0 10px rgba(232,199,106,.75), 0 0 22px rgba(232,199,106,.35); }
+        .boot-track::after { content: ''; position: absolute; top: 0; left: 0; width: 38%; height: 100%; transform: translateX(-120%);
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: sweep 1.9s linear infinite; }
+        @keyframes sweep { to { transform: translateX(330%); } }
+        .boot-msg { font-size: 11px; letter-spacing: 1px; color: rgba(247,230,180,.82); min-height: 16px; }
+        .boot-tip { font-size: 10px; letter-spacing: .4px; color: rgba(212,175,55,.42); max-width: 300px; line-height: 1.6; }
+        .boot-actions { display: none; gap: 10px; margin-top: 4px; }
+        .boot-actions.show { display: flex; }
+        @media (max-width: 760px) {
+            .boot-pct { font-size: 30px; }
+            .boot-brand { letter-spacing: 6px; font-size: 10px; text-indent: 6px; }
+            .boot-track { width: 70vw; }
+        }
         
 
         /* ================= 4. 摄像头状态 ================= */
@@ -182,7 +208,7 @@
         }
     </style><script type="importmap">
         { "imports": { "three": "https://registry.npmmirror.com/three/0.160.0/files/build/three.module.js", "three/addons/": "https://registry.npmmirror.com/three/0.160.0/files/examples/jsm/", "@mediapipe/tasks-vision": "https://registry.npmmirror.com/@mediapipe/tasks-vision/0.10.3/files/vision_bundle.mjs" } }
-    </script></head><body><div id="loader"><div class="spinner"></div><div class="loader-text">SYSTEM INITIALIZING</div></div><div id="canvas-container"></div><div id="title-container"><h1 id="display-line1" class="title-line">Merry</h1><h1 id="display-line2" class="title-line">Christmas</h1></div><div id="ui-layer"><div id="top-right-controls"><button class="elegant-btn glass-panel" id="fs-btn" onclick="toggleFullScreen()" style="padding: 6px 12px;">⛶ 全屏显示</button><button class="elegant-btn glass-panel" id="toggle-ui-btn" onclick="toggleUI()" style="padding: 6px 12px;">👁 隐藏界面</button></div><div id="left-sidebar"><div class="top-left-panel glass-panel"><div class="ui-title-main">场景定制</div> 
+    </script></head><body><div id="boot"><div class="boot-inner"><div class="boot-brand">GRAND LUXURY TREE</div><div class="boot-pct" id="boot-pct">0%</div><div class="boot-track"><div class="boot-fill" id="boot-fill"></div></div><div class="boot-msg" id="boot-msg">正在准备场景…</div><div class="boot-tip">首次进入需下载 7.5MB 手势模型（约 30–90 秒），之后会存到本机，下次秒开</div><div class="boot-actions" id="boot-actions"><button class="elegant-btn" id="boot-retry">重试</button><button class="elegant-btn" id="boot-skip">先进入（暂不用手势）</button></div></div></div><div id="canvas-container"></div><div id="title-container"><h1 id="display-line1" class="title-line">Merry</h1><h1 id="display-line2" class="title-line">Christmas</h1></div><div id="ui-layer"><div id="top-right-controls"><button class="elegant-btn glass-panel" id="fs-btn" onclick="toggleFullScreen()" style="padding: 6px 12px;">⛶ 全屏显示</button><button class="elegant-btn glass-panel" id="toggle-ui-btn" onclick="toggleUI()" style="padding: 6px 12px;">👁 隐藏界面</button></div><div id="left-sidebar"><div class="top-left-panel glass-panel"><div class="ui-title-main">场景定制</div> 
                 <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#fceea7" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="1500" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><span class="control-label">雪花数量</span><input type="range" min="0" max="3000" step="100" value="1500" id="slider-snow-count" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">雪花大小</span><input type="range" min="0.05" max="0.3" step="0.01" value="0.12" id="slider-snow-size" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">下落速度</span><input type="range" min="1.0" max="8.0" step="0.5" value="3.5" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div class="dir-btn" onmousedown="startRotate('up')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▲</div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div class="dir-btn" onmousedown="startRotate('down')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▼</div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">📷 隐藏画面</button></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" autoplay playsinline muted style="position:fixed;left:-20px;bottom:-20px;width:8px;height:8px;opacity:0.01;pointer-events:none;z-index:-1;"></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
             <button class="mbtn" id="mb-tree"><b>🎄</b><span>聚合</span></button>
             <button class="mbtn" id="mb-scatter"><b>✨</b><span>散开</span></button>
@@ -199,6 +225,36 @@
         // Clean Database Name
 const DB_NAME = "GrandTreeDB_v17_Clean"; 
         const EXPORTED_DATA = null;
+
+        // ---------- 启动加载页：只有手势模型完全就绪后才进入圣诞画面 ----------
+        const BOOT = (() => {
+            const el = document.getElementById('boot');
+            const fill = document.getElementById('boot-fill');
+            const pct = document.getElementById('boot-pct');
+            const msg = document.getElementById('boot-msg');
+            const acts = document.getElementById('boot-actions');
+            let p = 0, closed = false;
+            const render = () => { if (fill) fill.style.width = p.toFixed(1) + '%'; if (pct) pct.textContent = Math.round(p) + '%'; };
+            return {
+                set(v, text) { if (closed) return; if (v > p) p = Math.min(100, v); if (text && msg) msg.textContent = text; render(); },
+                value() { return p; },
+                done() {
+                    if (closed || !el) return; closed = true; p = 100; render();
+                    if (msg) msg.textContent = '加载完成，正在进入…';
+                    if (acts) acts.classList.remove('show');
+                    setTimeout(() => { el.classList.add('hide'); setTimeout(() => el.remove(), 800); }, 520);
+                },
+                fail(text, onRetry) {
+                    if (!el) return;
+                    if (msg) msg.textContent = text || '加载失败';
+                    if (acts) acts.classList.add('show');
+                    const rb = document.getElementById('boot-retry'), sb = document.getElementById('boot-skip');
+                    if (rb) rb.onclick = () => { if (acts) acts.classList.remove('show'); onRetry && onRetry(); };
+                    if (sb) sb.onclick = () => { closed = true; el.classList.add('hide'); setTimeout(() => el.remove(), 800); };
+                }
+            };
+        })();
+        window.__boot = BOOT;
 
         let CONFIG = {
             colors: { bg: 0x000000, champagneGold: 0xffd966, deepGreen: 0x03180a, accentRed: 0x990000 },
@@ -235,6 +291,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             
             const loader = document.getElementById('loader');
             if(loader) { loader.style.opacity = 0; setTimeout(() => loader.remove(), 500); }
+            BOOT.set(10, '场景已渲染，正在连接摄像头…');
 
             try {
                 await initDB();
@@ -247,8 +304,8 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 if(ms){ bgmAudio.src=URL.createObjectURL(ms); if(EXPORTED_DATA) { document.body.addEventListener('click', () => { if(!isMusicPlaying) toggleMusicPlay(); }, { once: true }); } updatePlayBtnUI(false); } 
             } catch(e){console.warn(e);}
             
-            // 手势模块延迟到首屏渲染后再加载（模型约 7.6MB），避免首屏长时间停在 SYSTEM INITIALIZING
-            (() => { let mpBooted = false; const bootMP = () => { if (mpBooted) return; mpBooted = true; initMediaPipe(); }; ['pointerdown','keydown','touchstart'].forEach(ev => window.addEventListener(ev, bootMP, { once: true, passive: true })); setTimeout(bootMP, 3000); })(); 
+            // 手势模块紧跟场景初始化启动：加载页会一直挡在前景，直到模型完全就绪才进入画面
+            setTimeout(() => initMediaPipe(), 300);
             initDraggableTitle();
             
             setMode('TREE');
@@ -462,7 +519,7 @@ window.addEventListener('keydown', (e) => {
             const aspect=imgObj.width/imgObj.height; let w=1.2,h=1.2; if(aspect>1)h=w/aspect; else w=h*aspect;
             const fg=new THREE.BoxGeometry(w+0.2,h+0.2,0.05); const fm=new THREE.MeshStandardMaterial({color:0xbfa06a,metalness:0.35,roughness:0.6,envMapIntensity:0.35,toneMapped:true}); const f=new THREE.Mesh(fg,fm); const pg=new THREE.PlaneGeometry(w,h); const pm=new THREE.MeshBasicMaterial({map:t,toneMapped:false}); pm.color.setRGB(0.85,0.85,0.85); const p=new THREE.Mesh(pg,pm); p.position.z=0.04; const g=new THREE.Group(); g.add(f); g.add(p); const s=0.8; g.scale.set(s,s,s); photoMeshGroup.add(g); const pt=new Particle(g,'PHOTO',false); pt.photoId=id; pt.texture=t; particleSystem.push(pt);
             // 默认照片按原版逻辑挂在树面上（小尺寸），只有「抓图」把它抓出来时才会变大到镜头前
-            if(id===DEFAULT_PHOTO_ID){ const k=(2.6/w)/0.8; pt.baseScale=0.8*k; g.scale.set(pt.baseScale,pt.baseScale,pt.baseScale); pt.posTree.set(0,-1.0,4.55); }
+            if(id===DEFAULT_PHOTO_ID){ const k=(2.6/w)/0.8; pt.baseScale=0.8*k; g.scale.set(pt.baseScale,pt.baseScale,pt.baseScale); pt.posTree.set(0,-1.0,9); window.__dpG=g; }
         }
         window.applyParticleSettings=()=>{const ph=particleSystem.filter(p=>p.type==='PHOTO');const tr=[];mainGroup.children.forEach(c=>{if(c!==photoMeshGroup)tr.push(c)});tr.forEach(c=>mainGroup.remove(c));particleSystem=[...ph];CONFIG.particles.count=parseInt(document.getElementById('slider-tree').value);CONFIG.particles.dustCount=parseInt(document.getElementById('slider-dust').value);createParticles();createDust();createSnow();};
 
@@ -566,49 +623,91 @@ window.addEventListener('keydown', (e) => {
         function withTimeout(p, ms, msg) {
             return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
         }
-        async function fetchModelFrom(url, signal) {
+        const MODEL_BYTES = 7819105;
+        let MP_DL = 0;
+        function bootModelProgress() {
+            const r = Math.min(1, MP_DL / MODEL_BYTES);
+            BOOT.set(32 + 52 * r, '正在下载手势模型 ' + (MP_DL / 1048576).toFixed(2) + ' / 7.46 MB');
+        }
+        async function fetchModelFrom(url, signal, onLead) {
             const resp = await fetch(url, { cache: 'force-cache', signal: signal });
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
-            const b = new Uint8Array(await resp.arrayBuffer());
-            if (b.byteLength < 1000000) throw new Error('文件不完整 ' + b.byteLength);
-            return b;
+            // 边下边报进度；某条线路 8 秒没新数据就放弃它，改由其它源继续（避免卡在最后一格不动）
+            if (!resp.body || !resp.body.getReader) {
+                const b = new Uint8Array(await resp.arrayBuffer());
+                if (b.byteLength < 1000000) throw new Error('文件不完整 ' + b.byteLength);
+                MP_DL = Math.max(MP_DL, b.byteLength); bootModelProgress();
+                return b;
+            }
+            const reader = resp.body.getReader();
+            const chunks = []; let got = 0, last = Date.now();
+            const wd = setInterval(() => { if (Date.now() - last > 8000) { try { reader.cancel(); } catch (e) {} } }, 1000);
+            try {
+                for (;;) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    chunks.push(value); got += value.length; last = Date.now();
+                    if (got > MP_DL) { MP_DL = got; bootModelProgress(); }
+                    if (onLead) onLead(got);
+                }
+            } finally { clearInterval(wd); }
+            if (got < 1000000) throw new Error('文件不完整 ' + got);
+            const out = new Uint8Array(got); let off = 0;
+            for (const c of chunks) { out.set(c, off); off += c.length; }
+            return out;
         }
         async function getModelBuffer() {
             const cached = await idbModelGet(MODEL_CACHE_KEY);
-            if (cached && cached.byteLength > 1000000) { MP_PHASE = '正在创建识别引擎'; refreshHint(); return cached; }
-            // 全源并发：谁先下完用谁，其余立刻中断，既快又不多耗流量
+            if (cached && cached.byteLength > 1000000) { MP_PHASE = '正在创建识别引擎'; BOOT.set(86, '已从本机缓存读取手势模型'); refreshHint(); return cached; }
+            // 多个源同时试探，谁先真正跑起来就只留它（其余立刻中断，省流量也不互相抢带宽）
             const ctrls = MODEL_URLS.map(() => new AbortController());
-            const tasks = MODEL_URLS.map((u, i) => fetchModelFrom(u, ctrls[i].signal));
+            let lead = -1;
+            const onLead = (idx) => (got) => {
+                if (lead >= 0 || got < 300000) return;
+                lead = idx;
+                ctrls.forEach((c, j) => { if (j !== idx) { try { c.abort(); } catch (e) {} } });
+            };
+            const tasks = MODEL_URLS.map((u, i) => fetchModelFrom(u, ctrls[i].signal, onLead(i)));
             let buf = null;
             try {
-                buf = await withTimeout(Promise.any(tasks), 75000, '下载超时(75s)');
+                buf = await withTimeout(Promise.any(tasks), 150000, '下载超时');
             } catch (e) {
-                throw new Error('模型下载失败，请检查网络后点重试');
+                throw new Error('模型下载失败，请检查网络后重试');
             } finally {
                 ctrls.forEach(c => { try { c.abort(); } catch (e) {} });
             }
             idbModelPut(MODEL_CACHE_KEY, buf);
-            MP_PHASE = '正在创建识别引擎'; refreshHint();
+            MP_PHASE = '正在创建识别引擎';
+            BOOT.set(87, '正在创建识别引擎…');
+            refreshHint();
             return buf;
         }
         async function initMediaPipe() {
             MP_STATE = 'loading'; MP_PHASE = '正在准备识别引擎'; MP_ERROR = ''; MP_ELAPSED = 0; FRAME_STALL = false; refreshHint();
+            BOOT.set(14, '正在连接摄像头…');
             if (MP_TICK) clearInterval(MP_TICK);
             MP_TICK = setInterval(() => { MP_ELAPSED++; refreshHint(); }, 1000);
-            try { await startCamera(); } catch (e) { console.warn(e); }
+            startCamera().catch(e => { console.warn(e); BOOT.set(BOOT.value(), '摄像头未就绪，手势可能不可用（可稍后点『重试』）'); });
             try {
+                BOOT.set(22, '正在加载识别引擎…');
                 let v;
                 try { v = await withTimeout(FilesetResolver.forVisionTasks("https://registry.npmmirror.com/@mediapipe/tasks-vision/0.10.3/files/wasm"), 45000, 'WASM超时'); }
                 catch (e1) { console.warn('mirror wasm failed, fallback local', e1); v = await FilesetResolver.forVisionTasks("./assets/mediapipe/wasm"); }
+                BOOT.set(32, '正在获取手势模型…');
                 MP_PHASE = '正在下载手势模型'; refreshHint();
                 const buf = await getModelBuffer();
+                BOOT.set(90, '正在创建识别引擎…');
+                // 建引擎这段没有可量化进度，让进度条缓慢向 97% 蠕动，避免看着卡在 90 不动
+                const creep = setInterval(() => BOOT.set(Math.min(97, BOOT.value() + 0.45), '正在创建识别引擎…'), 400);
                 const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
                 try { handLandmarker = await withTimeout(HandLandmarker.createFromOptions(v, opts("GPU")), 30000, 'GPU初始化超时'); }
                 catch (errGPU) { console.warn('GPU delegate failed, retry CPU', errGPU); handLandmarker = await HandLandmarker.createFromOptions(v, opts("CPU")); }
+                clearInterval(creep);
                 MP_STATE = 'ready';
                 MP_PHASE = '';
                 if (MP_TICK) { clearInterval(MP_TICK); MP_TICK = null; }
                 predictWebcam();
+                BOOT.done();
             } catch (e) {
                 MP_STATE = 'failed';
                 MP_ERROR = String((e && (e.message || e.name)) || e).slice(0, 80);
@@ -616,6 +715,7 @@ window.addEventListener('keydown', (e) => {
                 if (MP_TICK) { clearInterval(MP_TICK); MP_TICK = null; }
                 try { STATE.cameraVisible = true; window.syncCameraUI(); } catch (err) {}
                 const rb = document.getElementById('cam-retry'); if (rb) rb.classList.add('show');
+                BOOT.fail('手势初始化失败：' + MP_ERROR + '，可点「重试」，或先进入画面（手势暂时不可用）', () => initMediaPipe());
             }
             refreshHint();
         }
@@ -718,6 +818,10 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
             
             mainGroup.rotation.y=STATE.rotation.y;mainGroup.rotation.x=STATE.rotation.x;
             particleSystem.forEach(p=>p.update(dt,STATE.mode,STATE.focusTarget));
+            // 默认照片固定在树正前方、始终正对镜头（抓图/散开时仍按原逻辑飞出去）
+            if(window.__dpG&&STATE.mode==='TREE'){ const ry=STATE.rotation.y;
+                window.__dpG.position.set(-9*Math.sin(ry),-1.0,9*Math.cos(ry));
+                window.__dpG.rotation.set(-STATE.rotation.x,-ry,0); }
             composer.render();
         }
         // ================= 移动端运行时 (v17.6.5-m) =================

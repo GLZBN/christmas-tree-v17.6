@@ -634,7 +634,27 @@ window.addEventListener('keydown', (e) => {
             }
             requestAnimationFrame(predictWebcam);
         }
-        function processGestures(r){if(r.landmarks&&r.landmarks.length>0){STATE.hand.detected=true;const lm=r.landmarks[0];STATE.hand.x=(lm[9].x-0.5)*2;STATE.hand.y=(lm[9].y-0.5)*2;const thumb=lm[4],index=lm[8],wrist=lm[0],middle=lm[12];const pd=Math.hypot(thumb.x-index.x,thumb.y-index.y);const od=Math.hypot(middle.x-wrist.x,middle.y-wrist.y);if(STATE.mode==='FOCUS'){if(pd>0.1)setMode('SCATTER');return;}if(pd<0.05&&STATE.mode!=='FOCUS')triggerPhotoGrab();else if(od>0.4)setMode('SCATTER');else if(od<0.2)setMode('TREE');}else STATE.hand.detected=false;}
+        // 手势判定：全部按“掌长”归一化，手离远/近都成立（原始版用绝对距离，手一离远就再也触发不了）
+        //  tolerated: 中间地带保持当前状态，避免抖动
+        window.__mpGesture = { r: 0, pinch: 0, ti: 0 };
+        function processGestures(r){
+            if(r.landmarks&&r.landmarks.length>0){
+                STATE.hand.detected=true;
+                const lm=r.landmarks[0];
+                STATE.hand.x=(lm[9].x-0.5)*2;
+                STATE.hand.y=(lm[9].y-0.5)*2;
+                const wrist=lm[0],middle=lm[12],thumb=lm[4],index=lm[8];
+                const palm=Math.max(0.01,Math.hypot(lm[9].x-wrist.x,lm[9].y-wrist.y));
+                const open=Math.hypot(middle.x-wrist.x,middle.y-wrist.y)/palm;   // 张开度：张手≈1.85-1.91，握拳≈0.77-1.22
+                const pinch=Math.hypot(thumb.x-index.x,thumb.y-index.y)/palm;    // 捏合度：真捏≈0.10-0.23
+                const ti=Math.hypot(index.x-wrist.x,index.y-wrist.y)/palm;       // 食指伸长度：真捏>1.3，握拳<1.1
+                window.__mpGesture={r:+open.toFixed(2),pinch:+pinch.toFixed(2),ti:+ti.toFixed(2)};
+                if(STATE.mode==='FOCUS'){ if(pinch>0.50) setMode('SCATTER'); return; }
+                if(pinch<0.30&&ti>1.25){ triggerPhotoGrab(); }
+                else if(open>1.70) setMode('SCATTER');
+                else if(open<1.30) setMode('TREE');
+            } else STATE.hand.detected=false;
+        }
 
         window.setupEvents=()=>{
             window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);composer.setSize(window.innerWidth,window.innerHeight)});

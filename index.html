@@ -458,7 +458,7 @@ window.addEventListener('keydown', (e) => {
         // ---------- 摄像头 / 手势：带可见状态与重试 ----------
         let CAM_STATE = 'idle', camStream = null, camStarting = false, camHiddenBefore = null;
         let MP_STATE = 'idle', MP_ERROR = '', lastFrameAt = 0, FRAME_STALL = false;
-        window.__mpDebug = () => ({ MP_STATE, MP_ERROR, CAM_STATE, FRAME_STALL, hasLandmarker: !!handLandmarker, gesture: window.__gesture || null, cameraVisible: STATE.cameraVisible, ua: navigator.userAgent });
+        window.__mpDebug = () => ({ MP_STATE, MP_ERROR, CAM_STATE, FRAME_STALL, hasLandmarker: !!handLandmarker, mode: STATE.mode, gesture: window.__gesture || null, cameraVisible: STATE.cameraVisible, ua: navigator.userAgent });
 
         function camHint() {
             const mpText = MP_STATE === 'failed'
@@ -466,7 +466,8 @@ window.addEventListener('keydown', (e) => {
                 : (MP_STATE === 'loading' ? ' · 手势模型加载中…' : '');
             switch (CAM_STATE) {
                 case 'live': {
-                    const dbg = (/[?&]debug=1/.test(location.search) && window.__gesture) ? (' · 开合' + window.__gesture.smooth + (STATE.hand.detected ? '' : '（未识别到手）')) : '';
+                    const g = window.__gesture;
+                    const dbg = (/[?&]debug=1/.test(location.search) && g) ? (g.detected ? (' · 手指' + g.ext + '/4 捏合' + g.pinch) : ' · 未识别到手') : '';
                     return mpText + (FRAME_STALL ? ' · 摄像头画面未刷新：换 Safari/Chrome 打开' : (MP_STATE === 'ready' ? (STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）') : '')) + dbg;
                 }
                 case 'requesting': return ' · 摄像头连接中…';
@@ -573,7 +574,7 @@ window.addEventListener('keydown', (e) => {
                 const now=performance.now();
                 lastFrameAt=now;
                 if(FRAME_STALL){ FRAME_STALL=false; refreshHint(); }
-                if(now-lastDetect>=(IS_MOBILE?55:33)){
+                if(now-lastDetect>=(IS_MOBILE?40:33)){
                     lastDetect=now;lvt=videoElement.currentTime;
                     try{const r=handLandmarker.detectForVideo(videoElement,now);processGestures(r);refreshHint();document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}
                     catch(e){console.warn(e);}
@@ -583,31 +584,35 @@ window.addEventListener('keydown', (e) => {
             }
             requestAnimationFrame(predictWebcam);
         }
-        let OPN = 0, GEST_FRAMES = 0, GEST_LAST = '', LAST_PINCH = 0;
-        function gdist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) * 0.6); }
+        let PINCH_LATCH = false;
+        function fdist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+        function applyGesture(ext, pinchD) {
+            // 3 指以上伸直 = 张开手 → 散开；1 指以内 = 握拳 → 聚合；捏合只在合上瞬间触发一次，无时间冷却
+            if (ext >= 3) { PINCH_LATCH = false; if (STATE.mode !== 'SCATTER') setMode('SCATTER'); return; }
+            if (ext <= 1) {
+                if (pinchD < 0.22) { if (!PINCH_LATCH) { PINCH_LATCH = true; triggerPhotoGrab(); } return; }
+                PINCH_LATCH = false;
+                if (STATE.mode !== 'TREE') setMode('TREE');
+                return;
+            }
+            // 2 指属于临界态：保持当前形态，避免来回抖动
+        }
+        window.__applyGesture = applyGesture;
         function processGestures(r) {
-            if (!(r.landmarks && r.landmarks.length > 0)) { STATE.hand.detected = false; OPN = 0; GEST_FRAMES = 0; GEST_LAST = ''; return; }
+            if (!(r.landmarks && r.landmarks.length > 0)) { STATE.hand.detected = false; PINCH_LATCH = false; window.__gesture = { detected: false }; return; }
             STATE.hand.detected = true;
             const lm = r.landmarks[0];
             STATE.hand.x = (lm[9].x - 0.5) * 2;
             STATE.hand.y = (lm[9].y - 0.5) * 2;
-            // 以手掌尺寸归一化，手离镜头的远近不再影响判定
-            const palm = Math.max(gdist(lm[0], lm[9]), 1e-3);
-            const openness = [8, 12, 16, 20].reduce((s, i) => s + gdist(lm[i], lm[0]), 0) / 4 / palm; // 握拳≈1.1 张手≈2.2
-            OPN = OPN ? OPN * 0.55 + openness * 0.45 : openness;
-            const pinch = gdist(lm[4], lm[8]) / palm;
-            window.__gesture = { openness: +openness.toFixed(2), smooth: +OPN.toFixed(2), pinch: +pinch.toFixed(2), frames: GEST_FRAMES };
-            if (STATE.mode === 'FOCUS') { if (OPN > 1.8) setMode('SCATTER'); return; }
-            const now = performance.now();
-            if (pinch < 0.38) { // 拇指食指捏合 = 抓照片，2.5 秒冷却
-                if (now - LAST_PINCH > 2500) { LAST_PINCH = now; triggerPhotoGrab(); }
-                return;
-            }
-            const want = OPN > 1.85 ? 'SCATTER' : (OPN < 1.55 ? 'TREE' : ''); // 中间区间不动作，防抖
-            if (!want) { GEST_FRAMES = 0; GEST_LAST = ''; return; }
-            if (want !== GEST_LAST) { GEST_LAST = want; GEST_FRAMES = 1; return; }
-            GEST_FRAMES++;
-            if (GEST_FRAMES >= 2 && STATE.mode !== want) { setMode(want); GEST_FRAMES = 0; }
+            const wrist = lm[0];
+            // 每根手指：指尖离腕 > 第二指节离腕 × 1.12 即算伸直（纯 2D，抗远近）
+            const FINGERS = [[6, 8], [10, 12], [14, 16], [18, 20]];
+            let ext = 0;
+            for (const f of FINGERS) if (fdist(lm[f[1]], wrist) > fdist(lm[f[0]], wrist) * 1.12) ext++;
+            const palm = Math.max(fdist(lm[0], lm[9]), 1e-3);
+            const pinchD = fdist(lm[4], lm[8]) / palm;
+            window.__gesture = { ext, pinch: +pinchD.toFixed(2), detected: true };
+            applyGesture(ext, pinchD);
         }
 
         window.setupEvents=()=>{

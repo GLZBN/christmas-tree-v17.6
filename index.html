@@ -256,7 +256,10 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
 
         function initDraggableTitle(){const t=document.getElementById('title-container');let d=false,ox=0,oy=0;const start=e=>{const r=t.getBoundingClientRect();d=true;ox=e.clientX-r.left;oy=e.clientY-r.top;t.style.transform='none';t.style.left=r.left+'px';t.style.top=r.top+'px';};const move=e=>{if(!d)return;const w=window.innerWidth,h=window.innerHeight;t.style.left=Math.max(-30,Math.min(w-60,Math.round(e.clientX-ox)))+'px';t.style.top=Math.max(0,Math.min(h-70,Math.round(e.clientY-oy)))+'px';};t.addEventListener('pointerdown',e=>{try{t.setPointerCapture(e.pointerId)}catch(_){};start(e);});t.addEventListener('pointermove',move);['pointerup','pointercancel','pointerleave'].forEach(n=>t.addEventListener(n,()=>{d=false;}));}
         window.toggleUI=()=> { STATE.uiVisible=!STATE.uiVisible; document.getElementById('left-sidebar').classList.toggle('panel-hidden', !STATE.uiVisible); document.querySelector('.bottom-left-panel').classList.toggle('panel-hidden', !STATE.uiVisible); };
-        window.toggleCameraDisplay=()=> { STATE.cameraVisible=!STATE.cameraVisible; document.getElementById('webcam-wrapper').classList.toggle('camera-hidden', !STATE.cameraVisible); };
+        window.syncCameraUI=()=>{ const w=document.getElementById('webcam-wrapper'); if(w) w.classList.toggle('camera-hidden', !STATE.cameraVisible);
+            const mb=document.querySelector('#mb-cam span'); if(mb) mb.innerText = STATE.cameraVisible ? '隐藏' : '摄像头';
+            const tb=document.getElementById('toggle-cam-btn'); if(tb) tb.innerText = STATE.cameraVisible ? '📷 隐藏画面' : '📷 显示画面'; };
+        window.toggleCameraDisplay=()=> { STATE.cameraVisible=!STATE.cameraVisible; window.syncCameraUI(); };
         window.toggleFullScreen=()=> { if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen(); };
         function loadTextConfig() { const s=JSON.parse(localStorage.getItem('v16_text_config')); if(s){ document.getElementById('input-line1').value=s.line1||""; document.getElementById('input-line2').value=s.line2||""; document.getElementById('font-select').value=s.fontKey||"style1"; document.getElementById('slider-fontsize').value=s.size||100; document.getElementById('color-picker').value=s.color||"#fceea7"; applyTextConfig(s.fontKey,s.line1,s.line2,s.size,s.color); } else { document.getElementById('input-line1').value="Merry"; document.getElementById('input-line2').value="Christmas"; applyTextConfig("style1","Merry","Christmas",100,"#fceea7"); } }
         window.updateTextConfig=()=> { const k=document.getElementById('font-select').value, l1=document.getElementById('input-line1').value, l2=document.getElementById('input-line2').value, s=document.getElementById('slider-fontsize').value, c=document.getElementById('color-picker').value; localStorage.setItem('v16_text_config',JSON.stringify({fontKey:k,line1:l1,line2:l2,size:s,color:c})); applyTextConfig(k,l1,l2,s,c); };
@@ -453,16 +456,19 @@ window.addEventListener('keydown', (e) => {
         window.applyParticleSettings=()=>{const ph=particleSystem.filter(p=>p.type==='PHOTO');const tr=[];mainGroup.children.forEach(c=>{if(c!==photoMeshGroup)tr.push(c)});tr.forEach(c=>mainGroup.remove(c));particleSystem=[...ph];CONFIG.particles.count=parseInt(document.getElementById('slider-tree').value);CONFIG.particles.dustCount=parseInt(document.getElementById('slider-dust').value);createParticles();createDust();createSnow();};
 
         // ---------- 摄像头 / 手势：带可见状态与重试 ----------
-        let CAM_STATE = 'idle', camStream = null, camStarting = false;
+        let CAM_STATE = 'idle', camStream = null, camStarting = false, camHiddenBefore = null;
         let MP_STATE = 'idle', MP_ERROR = '', lastFrameAt = 0, FRAME_STALL = false;
-        window.__mpDebug = () => ({ MP_STATE, MP_ERROR, CAM_STATE, FRAME_STALL, hasLandmarker: !!handLandmarker, ua: navigator.userAgent });
+        window.__mpDebug = () => ({ MP_STATE, MP_ERROR, CAM_STATE, FRAME_STALL, hasLandmarker: !!handLandmarker, gesture: window.__gesture || null, cameraVisible: STATE.cameraVisible, ua: navigator.userAgent });
 
         function camHint() {
             const mpText = MP_STATE === 'failed'
                 ? (' · 手势模型加载失败' + (MP_ERROR ? '（' + MP_ERROR + '）' : '') + '：点『重试』或换浏览器')
                 : (MP_STATE === 'loading' ? ' · 手势模型加载中…' : '');
             switch (CAM_STATE) {
-                case 'live': return mpText + (MP_STATE === 'idle' ? '' : '') + (FRAME_STALL ? ' · 摄像头画面未刷新：换 Safari/Chrome 打开' : (MP_STATE === 'ready' ? (STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）') : ''));
+                case 'live': {
+                    const dbg = (/[?&]debug=1/.test(location.search) && window.__gesture) ? (' · 开合' + window.__gesture.smooth + (STATE.hand.detected ? '' : '（未识别到手）')) : '';
+                    return mpText + (FRAME_STALL ? ' · 摄像头画面未刷新：换 Safari/Chrome 打开' : (MP_STATE === 'ready' ? (STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）') : '')) + dbg;
+                }
                 case 'requesting': return ' · 摄像头连接中…';
                 case 'denied': return ' · 摄像头权限被拒：点『重试』';
                 case 'busy': return ' · 摄像头被其他页面占用：关掉后用『重试』';
@@ -476,6 +482,9 @@ window.addEventListener('keydown', (e) => {
         function setCamState(state, detail) {
             CAM_STATE = state;
             window.CAM_STATE = state;
+            // 摄像头异常时临时露出状态与"重试"按钮（此时没有画面），恢复后自动重新隐藏
+            if (state !== 'live' && state !== 'requesting' && !STATE.cameraVisible) { camHiddenBefore = true; STATE.cameraVisible = true; window.syncCameraUI(); }
+            else if (state === 'live' && camHiddenBefore) { camHiddenBefore = null; STATE.cameraVisible = false; window.syncCameraUI(); }
             const dot = document.getElementById('cam-status');
             if (dot) {
                 dot.classList.toggle('active', state === 'live');
@@ -564,7 +573,7 @@ window.addEventListener('keydown', (e) => {
                 const now=performance.now();
                 lastFrameAt=now;
                 if(FRAME_STALL){ FRAME_STALL=false; refreshHint(); }
-                if(now-lastDetect>=(IS_MOBILE?70:33)){
+                if(now-lastDetect>=(IS_MOBILE?55:33)){
                     lastDetect=now;lvt=videoElement.currentTime;
                     try{const r=handLandmarker.detectForVideo(videoElement,now);processGestures(r);refreshHint();document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}
                     catch(e){console.warn(e);}
@@ -574,7 +583,32 @@ window.addEventListener('keydown', (e) => {
             }
             requestAnimationFrame(predictWebcam);
         }
-        function processGestures(r){if(r.landmarks&&r.landmarks.length>0){STATE.hand.detected=true;const lm=r.landmarks[0];STATE.hand.x=(lm[9].x-0.5)*2;STATE.hand.y=(lm[9].y-0.5)*2;const thumb=lm[4],index=lm[8],wrist=lm[0],middle=lm[12];const pd=Math.hypot(thumb.x-index.x,thumb.y-index.y);const od=Math.hypot(middle.x-wrist.x,middle.y-wrist.y);if(STATE.mode==='FOCUS'){if(pd>0.1)setMode('SCATTER');return;}if(pd<0.05&&STATE.mode!=='FOCUS')triggerPhotoGrab();else if(od>0.4)setMode('SCATTER');else if(od<0.2)setMode('TREE');}else STATE.hand.detected=false;}
+        let OPN = 0, GEST_FRAMES = 0, GEST_LAST = '', LAST_PINCH = 0;
+        function gdist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) * 0.6); }
+        function processGestures(r) {
+            if (!(r.landmarks && r.landmarks.length > 0)) { STATE.hand.detected = false; OPN = 0; GEST_FRAMES = 0; GEST_LAST = ''; return; }
+            STATE.hand.detected = true;
+            const lm = r.landmarks[0];
+            STATE.hand.x = (lm[9].x - 0.5) * 2;
+            STATE.hand.y = (lm[9].y - 0.5) * 2;
+            // 以手掌尺寸归一化，手离镜头的远近不再影响判定
+            const palm = Math.max(gdist(lm[0], lm[9]), 1e-3);
+            const openness = [8, 12, 16, 20].reduce((s, i) => s + gdist(lm[i], lm[0]), 0) / 4 / palm; // 握拳≈1.1 张手≈2.2
+            OPN = OPN ? OPN * 0.55 + openness * 0.45 : openness;
+            const pinch = gdist(lm[4], lm[8]) / palm;
+            window.__gesture = { openness: +openness.toFixed(2), smooth: +OPN.toFixed(2), pinch: +pinch.toFixed(2), frames: GEST_FRAMES };
+            if (STATE.mode === 'FOCUS') { if (OPN > 1.8) setMode('SCATTER'); return; }
+            const now = performance.now();
+            if (pinch < 0.38) { // 拇指食指捏合 = 抓照片，2.5 秒冷却
+                if (now - LAST_PINCH > 2500) { LAST_PINCH = now; triggerPhotoGrab(); }
+                return;
+            }
+            const want = OPN > 1.85 ? 'SCATTER' : (OPN < 1.55 ? 'TREE' : ''); // 中间区间不动作，防抖
+            if (!want) { GEST_FRAMES = 0; GEST_LAST = ''; return; }
+            if (want !== GEST_LAST) { GEST_LAST = want; GEST_FRAMES = 1; return; }
+            GEST_FRAMES++;
+            if (GEST_FRAMES >= 2 && STATE.mode !== want) { setMode(want); GEST_FRAMES = 0; }
+        }
 
         window.setupEvents=()=>{
             window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);composer.setSize(window.innerWidth,window.innerHeight)});
@@ -640,6 +674,9 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
             setSlider('slider-tree', 700, 1600);
             setSlider('slider-dust', 1000, 2500);
             setSlider('slider-snow-count', 600, 1500);
+            // 隐私默认：手机上不显示摄像头画面，识别仍在后台跑，点底部"摄像头"可临时显示
+            STATE.cameraVisible = false;
+            window.syncCameraUI();
             const sheet = document.getElementById('left-sidebar');
             const bottomPanel = document.querySelector('.bottom-left-panel');
             if (sheet && bottomPanel) sheet.appendChild(bottomPanel);
